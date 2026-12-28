@@ -1,9 +1,11 @@
-# Hasan Finance
+# Sumford
 
 A private Telegram spending dashboard backed by Google Apps Script and Sheets.
 The source is public. Keep the spreadsheet, script properties and deployment credentials private.
 
-## v8.1
+## v9
+
+The Mini App embeds the Sumford logo and remembers the selected theme when local storage is available. Tap Credits or P2P included in the overview to see those transactions. The spending chart highlights the largest category. Expand the list to see all categories.
 
 - Choose a category for each outgoing P2P transfer in Telegram or Activity. Unassigned transfers appear under P2P transfers. Use All P2P transfers to see them across categories. Each transfer starts with a blank comment. Edits and deletions apply only to that transfer, even for repeated recipients.
 
