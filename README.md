@@ -1,0 +1,20 @@
+# Hasan Finance
+
+A private Telegram spending dashboard backed by Google Apps Script and Sheets.
+The source is public. Keep the spreadsheet, script properties and deployment credentials private.
+
+## v7
+
+- Open Activity and select a transaction to add or edit its comment. On purchases the checkbox also sets a default for future purchases matching the normalized merchant name. Uncheck it for a single exception. Save a blank comment with it checked to remove the default.
+- Outgoing transfers count once in spending, category charts and budgets. The transfer subtotal is already included. Incoming credits appear separately, with the source when supplied, card suffix and balance after the credit. Pending payments stay separate.
+- The optional OpenAI integration suggests categories for unfamiliar purchase merchants after the initial alert. Confirm to teach the bot. Comments are excluded from the model input. Use /ai for status and /aioff to pause. /aitest makes a billed request with a fictional merchant.
+
+## Update an existing installation
+
+Code.gs contains the complete server and embedded Mini App. dashboard.html is the readable matching client. Keep both synchronized. Run node test.js before publishing. Tests use synthetic records and mock services.
+
+Preserve the bound project, its pollTelegram minute trigger, and script properties BOT_TOKEN, CHAT_ID, SHEET_ID, INGEST_KEY and OFFSET. OPENAI_API_KEY is optional. WEB_APP_URL can specify the existing HTTPS web app URL ending in /exec. Otherwise the script uses its service URL. Keep secrets out of version control.
+
+The existing v5.1 schema reserves Transactions column K for Comment, Merchants column C for Default comment and Review column F for Resolution. Mark a review row as resolved only after verifying the matching ledger row.
+
+Save the script and update the existing deployment to a new version to retain the shortcut URL. Publishing to GitHub alone does not update Apps Script.

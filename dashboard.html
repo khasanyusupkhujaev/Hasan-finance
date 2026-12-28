@@ -1,0 +1,125 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{--bg:#f2f4f8;--card:#fff;--ink:#132c32;--muted:#576b74;--line:#e5ebef;--mint:#057868;--soft:#d9f5ed;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+body.dark{color-scheme:dark;--bg:#0b141c;--card:#15232e;--ink:#f3f8f8;--line:#2c3b43;--mint:#75e1c4;--muted:#a4bac2;--soft:#163e3e}
+main,nav{max-width:640px;margin:auto}main{padding:20px 16px 120px}header,.row,nav,.pair,.tabs{display:flex;align-items:center;gap:9px}header,.row{justify-content:space-between}header{margin-bottom:20px}header strong{letter-spacing:-.7px;font-size:20px;margin-right:auto}button,input,select{font:inherit;color:inherit;border:none;border-radius:13px;padding:11px;background:var(--card);min-height:44px;min-width:0;max-width:100%}input,select{border:1px solid var(--line);width:100%}button{font-weight:600;cursor:pointer}button:active{transform:scale(.97)}button.active,.cta{background:var(--soft);color:var(--mint)}.cta{width:100%}.tabs>*{flex:1;padding:9px 3px;font-size:13px}.card,.hero{padding:18px;border-radius:23px;background:var(--card);margin:13px 0;overflow-wrap:anywhere}.hero{background:radial-gradient(ellipse at 100% 0%,#24695e,transparent 70%),#102e37;color:white}.hero small{color:#bfe0df}.hero .pair{margin-top:18px;border-top:1px solid #ffffff32;padding-top:14px}.pair>*{flex:1;min-width:0}h1,h2,p{margin:4px 0 10px}h1{font-size:clamp(25px,7vw,38px);letter-spacing:-1px}h2{font-size:17px;letter-spacing:-.3px}small,.muted{font-size:13px;color:var(--muted);font-weight:400}small{display:block}.ring{width:160px;aspect-ratio:1;margin:20px auto;border-radius:50%;padding:17px}.ring>div{background:var(--card);border-radius:50%;height:100%;display:grid;align-content:center;text-align:center;font-size:22px;font-weight:700}.item{width:100%;text-align:left;padding:12px 0;border-radius:0;border-top:1px solid var(--line);font-size:14px}.item span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.dot{height:12px;width:12px;border-radius:50%;flex:none}.item b{text-align:right;font-size:14px}.bar{height:9px;border-radius:8px;overflow:hidden;background:var(--line);margin:12px 0}.bar div{background:var(--mint);height:100%}nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);background:var(--card);padding:10px 12px calc(12px + env(safe-area-inset-bottom))}nav button{flex:1;font-size:14px}.logo{background:#102e37;color:#80edc9;border-radius:13px;font-weight:800;padding:8px 12px;font-size:18px}.error{color:#bc4c42;background:#ffebe4;padding:12px;border-radius:12px}#notice:empty{display:none}#notice{margin:10px 0}.foot{text-align:center;padding:12px}.muted{margin:7px 0}label{display:block;margin:12px 0}button:disabled{opacity:.55}
+textarea{font:inherit;width:100%;padding:12px;border-radius:12px;color:inherit;background:var(--bg);border:1px solid var(--line);resize:vertical;display:block;margin-top:8px}.remember{display:flex;align-items:center;gap:8px}.remember input{width:19px;min-height:19px;height:19px;accent-color:var(--mint)}.card .cta{margin-top:12px}</style></head><body>
+<main><header><span class="logo">H</span><strong>HasanOS <span class="muted">Finance</span></strong><button id="theme" aria-label="Switch theme">◐</button><button id="refresh" aria-label="Refresh">↻</button></header>
+<div id="notice" role="status"></div><div id="content"><section class="card">Connecting to your private ledger…</section></div></main><nav id="nav" hidden style="display:none"></nav>
+<script>
+const $=id=>document.getElementById(id), content=$('content'),nav=$('nav');
+let D,auth='',page='Overview',period=2,from,to,filter='',query='',limit=40,busy=false;
+const colors=['#18b594','#ff9957','#e46c93','#8777f4','#439bed','#d8b14c','#bd75db','#5ebdcc','#e57156','#8099ab','#6f9a4c','#9566cc','#acb6bd','#4383d9'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=n=>(n/100).toLocaleString('en-US',{maximumFractionDigits:2});
+const money=n=>fmt(n)+' UZS',pct=(n,d)=>d?(100*n/d).toFixed(1).replace(/\.0$/,'')+'%':'0%';
+const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+const first=s=>s.slice(0,7)+'-01',span=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000)+1;
+function range(){
+ const d=D.today,m=first(d),p=shift(m,-1);
+ return [[d,d],[shift(d,-6),d],[m,d],[first(p),p],[from,to]][period];
+}
+function stats(rows){
+ const t={Expense:0,Payment:0,Transfer:0,Credit:0},g=D.categories.map(()=>0);
+ rows.forEach(r=>{t[r.kind]+=r.amount;if(r.kind==='Transfer')t.Expense+=r.amount;if(['Expense','Transfer'].includes(r.kind))g[r.group]+=r.amount});
+ return {...t,groups:g.map((n,i)=>({i,n})).filter(x=>x.n).sort((a,b)=>b.n-a.n)};
+}
+const selectRows=(a,b)=>D.items.filter(r=>r.date.slice(0,10)>=a&&r.date.slice(0,10)<=b);
+const button=(text,cmd,cls='')=>'<button class="'+cls+'" data-cmd="'+cmd+'">'+text+'</button>';
+function launchData(fragment){
+ let text=String(fragment||'').replace(/^#/,'');
+ for(let n=0;n<3;n++){
+   const match=text.match(/(?:^|&)tgWebAppData=([\s\S]*?)(?=&tgWebApp[A-Za-z]+=|$)/);
+   if(match){
+     let body=match[1];
+     for(let j=0;j<3;j++){
+       if(/(?:^|&)auth_date=/.test(body)&&/(?:^|&)hash=/.test(body))return body;
+       try{body=decodeURIComponent(body)}catch(_){break}
+     }
+     return match[1];
+   }
+   try{text=decodeURIComponent(text)}catch(_){break}
+ }
+ return '';
+}
+function problem(reason){
+ busy=false;
+ $('notice').textContent='';
+ const login=!['SHEET','NETWORK'].includes(reason);
+ const message=reason==='SHEET'?'Could not read or update Google Sheets. Check the sheet connection and refresh.':reason==='NETWORK'?'The server did not respond. Check your connection and refresh.':reason==='CODE'?'That code is invalid or expired. Request a fresh one.':reason==='ACCOUNT'?'Open Finance from the paired Telegram account.':'Telegram sign-in was incomplete. Use a one-time code from your paired chat.';
+ if(!login&&D){$('notice').textContent=message+' ('+reason+')';return}
+ D=null;nav.style.display='none';
+ content.innerHTML='<section class="card"><small>HasanOS · 7 / '+esc(reason)+'</small><h2>'+(login?'Open in Telegram':'Sync interrupted')+'</h2><p>'+message+'</p>'+(login?'<p>Send <b>/access</b> to your finance bot. Return to Finance and enter the 12-character code here. Keep it private.</p><input id="otp" aria-label="One-time code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" placeholder="One-time code"><p></p>'+button('Unlock Finance','unlock','cta'):button('Retry','retry','cta'))+'</section>';
+}
+let targetTx='';
+function request(action='load',data=null){
+ if(busy)return;
+ if(!auth&&action!=='redeem')return problem('FORMAT');
+ if(typeof google==='undefined')return problem('NETWORK');
+ busy=true;$('notice').textContent=action==='load'?'Refreshing…':'Checking…';
+ google.script.run.withSuccessHandler(result=>{
+   if(!result||result.problem)return problem(result?.problem||'NETWORK');
+   if(result.session){auth=result.session;delete result.session}
+   busy=false;D=result;from=from||first(D.today);to=to||D.today;$('notice').textContent='';render();
+   if(targetTx){const i=D.items.findIndex(r=>r.id===targetTx);targetTx='';if(i>=0){page='Activity';detail(i)}}
+   if(action==='note')$('notice').textContent='Comment saved.';
+ }).withFailureHandler(()=>problem('NETWORK')).financeApi(auth,action,data);
+}
+function render(){
+ const [a,b]=range(), rows=selectRows(a,b),s=stats(rows);
+ nav.style.display='flex';nav.hidden=false;nav.innerHTML=['Overview','Activity','Budget'].map(x=>button(x,x,x===page?'active':'')).join('');
+ let h='<div class="tabs">'+['Today','7 days','Month','Last mo.','Custom'].map((x,i)=>button(x,'p'+i,period===i?'active':'')).join('')+'</div>';
+ if(period===4)h+='<div class="pair"><label>From<input id="from" type="date" value="'+from+'" max="'+to+'"></label><label>To<input id="to" type="date" value="'+to+'" min="'+from+'" max="'+D.today+'"></label></div>';
+ if(page==='Overview'){
+ let prevEnd=shift(a,-1),prevStart=shift(a,-span(a,b));
+ if(period===2||period===3){prevStart=first(prevEnd);if(period===2)prevEnd=[prevEnd,shift(prevStart,span(a,b)-1)].sort()[0]}
+ const prev=stats(selectRows(prevStart,prevEnd)).Expense;
+ h+='<section class="hero"><small>SPENDING &nbsp; / &nbsp; '+a+' – '+b+'</small><h1>'+money(s.Expense)+'</h1><small>'+(prev?(s.Expense===prev?'Unchanged':pct(Math.abs(s.Expense-prev),prev)+(s.Expense>prev?' higher':' lower'))+' vs '+prevStart+' – '+prevEnd:'No prior spending to compare')+'</small><div class="pair"><div><small>Credits</small><b>'+fmt(s.Credit)+'</b></div><div><small>P2P included</small><b>'+fmt(s.Transfer)+'</b></div></div></section>';
+ if(s.Credit)h+=button('View credits · '+money(s.Credit)+' ›','credits','cta');
+ let deg=0,stops=s.groups.map(({i,n})=>{let start=deg;deg+=360*n/s.Expense;return colors[i]+' '+start+'deg '+deg+'deg'}).join(',');
+ h+='<section class="card"><div class="row"><h2>Where it went</h2>'+button('View all ›','Activity')+'</div>';
+ if(stops)h+='<div class="ring" style="background:conic-gradient('+stops+')"><div>'+pct(s.groups[0].n,s.Expense)+'<small>'+esc(D.categories[s.groups[0].i])+'</small></div></div>';
+ else h+='<p class="muted">No expenses recorded for these dates.</p>';
+ h+=s.groups.map(({i,n})=>button('<i class="dot" style="background:'+colors[i]+'"></i><span>'+esc(D.categories[i])+'</span><b>'+fmt(n)+'<small>'+pct(n,s.Expense)+' ›</small></b>','g'+i,'row item')).join('')+'</section>';
+ if(s.Payment)h+=button(money(s.Payment)+' pending · Classify ›','pending','cta');
+ h+='<section class="card"><small>Last reported balance · all dates</small><h2>'+(D.balance===null?'No balance yet':money(Math.round(D.balance*100)))+'</h2><small>'+(D.items[0]?.date||'')+'</small></section>';
+ }else if(page==='Activity'){
+ h+='<section class="card"><h2>Activity</h2><input id="search" placeholder="Search merchants or amounts" value="'+esc(query)+'"><label><select id="filter">'+[['','All transactions'],['Payment','Pending payments'],['Credit','Credits'],...D.categories.map((x,i)=>[String(i),x])].map(([k,v])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label><div id="feed"></div></section>';
+ }else{
+ const spent=stats(selectRows(first(D.today),D.today)).Expense,cap=D.limit*100;
+ h='<section class="card"><h2>Monthly spending limit</h2><small>'+first(D.today)+' – '+D.today+'</small><h1>'+money(spent)+'</h1>'+(cap?'<div class="bar"><div style="width:'+Math.min(100,100*spent/cap)+'%"></div></div><b>'+money(Math.abs(cap-spent))+(spent>cap?' over budget':' remaining')+'</b> · '+pct(spent,cap)+' used':'No limit set.')+'<label>Monthly limit in UZS<input id="cap" type="number" min="0" step="1" value="'+D.limit+'"></label>'+button('Save limit','save','cta')+'<p class="muted">Applies every month. Enter 0 to remove the limit. This tracks spending and cannot block card payments.</p></section>';
+ }
+ content.innerHTML=h+'<div class="foot muted">UZS · Tashkent time<br>'+D.review+' in the Review sheet · excluded from totals</div>';
+ if(page==='Activity')feed();
+}
+function feed(){
+ const items=selectRows(...range()).filter(r=>(!filter||r.kind===filter||(['Expense','Transfer'].includes(r.kind)&&String(r.group)===filter))&&(r.name+' '+(r.comment||'')+' '+r.amount/100).toLowerCase().includes(query.toLowerCase()));
+ $('feed').innerHTML=items.slice(0,limit).map(r=>button('<i class="dot" style="background:'+colors[r.group]+'"></i><span>'+esc(r.name)+'<small>'+r.date+' · '+esc(r.suggested>=0?'AI · '+D.categories[r.suggested]:['Expense','Transfer'].includes(r.kind)?D.categories[r.group]:r.kind)+'</small>'+(r.comment?'<small>💬 '+esc(r.comment)+'</small>':'')+'</span><b>'+(r.kind==='Credit'?'+':r.kind==='Payment'?'':'−')+fmt(r.amount)+'</b>','t'+D.items.indexOf(r),'row item')).join('')+(items.length>limit?button('Show more','more','cta'):items.length?'':'No matching transactions.');
+}
+function detail(i){
+ const r=D.items[i];
+ content.innerHTML=button('‹ Activity','back')+'<section class="card"><small>'+r.date+' · '+esc(r.kind)+'</small><h2>'+(r.kind==='Credit'?'From · ':'')+esc(r.name)+'</h2><h1>'+money(r.amount)+'</h1>'+(r.kind==='Credit'?'<p>Card •••• '+esc(r.card)+'<br>Available after credit · '+money(r.balance*100)+'</p>':'')+(['Expense','Payment'].includes(r.kind)?(r.suggested>=0?'<p><b>AI suggestion · '+esc(D.categories[r.suggested])+'</b></p>':'')+'<label>Category<select id="choice"><option value="" disabled>Choose a category</option>'+D.categories.slice(0,-2).concat(r.kind==='Payment'?['Transfer']:[]).map((x,j)=>'<option value="'+j+'" '+(r.kind==='Expense'&&(r.suggested>=0?r.suggested:r.group)===j?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label><p class="muted">Saving a spending category also sets this merchant’s default and sorts its other uncategorized purchases.</p>'+button('Confirm category','c'+i,'cta'):'')+'</section>';
+ content.innerHTML+='<section class="card"><label>Comment<textarea id="note" maxlength="400" rows="3" placeholder="What was this for?">'+esc(r.comment||'')+'</textarea></label>'+(r.kind==='Expense'?'<label class="remember"><input type="checkbox" id="remember" checked> Remember for future purchases here</label><small>Uncheck for this purchase only. Saving a blank comment with this checked clears the default.</small>':'')+button('Save comment','n'+i,'cta')+'</section>';
+}
+document.addEventListener('click',e=>{
+ const cmd=e.target.closest('button')?.dataset.cmd;if(!cmd||busy)return;
+ if(cmd==='unlock')return request('redeem',$('otp').value.trim().toLowerCase());
+ if(cmd==='retry')return request();
+ if(!D)return;
+ if(/^n\d+$/.test(cmd)){request('note',{id:D.items[+cmd.slice(1)].id,comment:$('note').value,remember:!!$('remember')?.checked});return}
+ if(cmd==='save'){let v=$('cap');if(v.value&&v.reportValidity())request('budget',Number(v.value));return}
+ if(/^c\d/.test(cmd)){if(!$('choice').value)return;request('category',{id:D.items[+cmd.slice(1)].id,index:+$('choice').value});return}
+ if(cmd==='more'){limit+=40;feed();return}
+ if(/^t\d/.test(cmd)){detail(+cmd.slice(1));window.scrollTo(0,0);return}
+ if(cmd!=='back'){query='';filter='';limit=40}
+ if(cmd==='credits'){filter='Credit';page='Activity'}
+ else if(/^p\d/.test(cmd))period=+cmd[1];
+ else if(/^g\d/.test(cmd)||cmd==='pending'){filter=cmd==='pending'?'Payment':cmd.slice(1);page='Activity'}
+ else if(cmd!=='back')page=cmd;
+ render();window.scrollTo(0,0);
+});
+document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;limit=40;feed()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='filter'){filter=t.value;feed()}else if(['from','to'].includes(t.id)&&t.value&&t.checkValidity()){if(t.id==='from')from=t.value;else to=t.value;render()}});
+document.body.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches);
+$('theme').onclick=()=>document.body.classList.toggle('dark');$('refresh').onclick=()=>request();
+if(typeof google!=='undefined')google.script.url.getLocation(loc=>{targetTx=loc.parameter?.tx||'';auth=launchData(loc.hash);request()});else request();
+</script></body></html>
