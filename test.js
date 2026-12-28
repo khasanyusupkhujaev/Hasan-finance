@@ -158,3 +158,33 @@ edit8(12);
 assert(c.needsSort(p2p));
 assert.equal(JSON.stringify(db.Merchants),maps8);
 console.log('Passed P2P Telegram and app edits, totals, reset, isolation and individual comments');
+const beforeConnect=JSON.stringify(db);
+let botId=12,privateOwner='1',activeMenu,commandsInstalled=false;
+c.tg=(method,payload)=>{
+  switch(method){
+    case 'getMe':return {id:botId,is_bot:true};
+    case 'getWebhookInfo':return {url:''};
+    case 'getChat':return {type:'private',id:privateOwner};
+    case 'setChatMenuButton':activeMenu=payload.menu_button;return true;
+    case 'getChatMenuButton':return activeMenu;
+    case 'setMyCommands':commandsInstalled=payload.commands.some(x=>x.command==='month');return true;
+    default:throw Error(method);
+  }
+};
+props.OFFSET='9999';
+c.LockService.getUserLock=()=>({waitLock(){},releaseLock(){}});
+c.launch();
+assert.equal(props.OFFSET,undefined);
+assert.equal(activeMenu.web_app.url,'https://example.org/exec?app=1');
+assert(commandsInstalled);
+props.OFFSET='123';
+c.launch();
+assert.equal(props.OFFSET,'123');
+botId=34;privateOwner='2';
+assert.throws(()=>c.launch(),/paired private chat/);
+assert.equal(props.OFFSET,'123');
+privateOwner='1';c.launch();
+assert.equal(props.OFFSET,undefined);
+assert.equal(props.CHAT_ID,'1');
+assert.equal(JSON.stringify(db),beforeConnect);
+console.log('Passed bot switch, menu, owner check, polling offset and unchanged history');

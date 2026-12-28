@@ -29,7 +29,7 @@ function setup() {
   if (!m.getLastRow()) m.getRange(1,1,6,2).setValues([['Merchant key','Category'],['ANGLESEY FOOD FE LLC','Groceries'],['KORZINKA','Groceries'],['EVOS','Restaurants'],['YANDEX','Transport'],['MAKRO','Groceries']]);
   m.setFrozenRows(1);
   tg('getMe',{});
-  tg('setMyCommands',{commands:[{command:'menu',description:'Open the button menu'},{command:'lastmonth',description:'Previous month by category'},{command:'recent',description:'Latest activity'},{command:'today',description:'Today’s financial activity'},{command:'week',description:'Last 7 calendar days'},{command:'month',description:'This month'},{command:'categories',description:'This month by category'},{command:'uncategorized',description:'Categorize an unknown merchant'},{command:'balance',description:'Last recorded balance'},{command:'review',description:'Count unparsed notifications'}]});
+  installCommands();
   if(tg('getWebhookInfo',{}).url) throw new Error('This bot already has a webhook. Use a dedicated bot without a webhook.');
   if (!ScriptApp.getProjectTriggers().some(x=>x.getHandlerFunction()==='pollTelegram')) ScriptApp.newTrigger('pollTelegram').timeBased().everyMinutes(1).create();
   // Read INGEST_KEY and PAIR_CODE from Project Settings > Script properties.
@@ -555,12 +555,35 @@ function ledger(action,data){
     review:pendingReviews(),balance:tx.length?Number(tx[0][6]):null,
     items:tx.map(r=>({id:String(r[0]),date:Utilities.formatDate(new Date(r[1]),TZ,'yyyy-MM-dd HH:mm'),name:String(r[2]),amount:Math.round(Number(r[3])*100),comment:String(r[10]??''),balance:Number(r[6]),card:String(r[5]),kind:rowFlow(r),group:groupIndex(r),suggested:suggestion(r)}))};
 }
+function installCommands(){
+  tg('setMyCommands',{commands:[{command:'menu',description:'Open the button menu'},{command:'lastmonth',description:'Previous month by category'},{command:'recent',description:'Latest activity'},{command:'today',description:'Today’s financial activity'},{command:'week',description:'Last 7 calendar days'},{command:'month',description:'This month'},{command:'categories',description:'This month by category'},{command:'uncategorized',description:'Categorize an unknown merchant'},{command:'balance',description:'Last recorded balance'},{command:'review',description:'Count unparsed notifications'}]});
+}
+// Editor-only reconnect. No ledger writes or disclosure of transaction details.
 function launch(){
+  const lock=LockService.getUserLock();
+  lock.waitLock(15000);
+  try{connectOwner();}finally{lock.releaseLock();}
+}
+function connectOwner(){
   const id=P.getProperty('CHAT_ID');
   if(!id)throw Error('Pair Telegram first.');
+  const bot=tg('getMe',{});
+  if(!bot.is_bot||!bot.id)throw Error('Invalid bot.');
+  if(tg('getWebhookInfo',{}).url)throw Error('This bot already uses a webhook.');
+  const chat=tg('getChat',{chat_id:id});
+  if(chat.type!=='private'||String(chat.id)!==id)throw Error('Check the paired private chat.');
+  const history=ledger('load');
   tg('setChatMenuButton',{chat_id:id,menu_button:{type:'web_app',text:'Finance',web_app:{url:APP_URL}}});
   const active=tg('getChatMenuButton',{chat_id:id});
   if(active.type!=='web_app'||active.web_app.url!==APP_URL)throw Error('Menu verification failed');
+  installCommands();
+  if(P.getProperty('CONNECTED_BOT_ID')!==String(bot.id)){
+    P.deleteProperty('OFFSET');
+    P.deleteProperty('FAST_UNTIL');
+    P.deleteProperty('ACCESS_ONCE');
+    P.setProperty('CONNECTED_BOT_ID',String(bot.id));
+  }
+  console.log(history.items.length?'Finance menu verified. Ledger history available.':'Finance menu verified. Ledger empty.');
 }
 function accessCode(chat){
   const code=Utilities.getUuid().replace(/-/g,'').slice(0,12);
