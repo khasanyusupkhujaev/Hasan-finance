@@ -1,0 +1,12 @@
+.env*
+.clasp.json
+.clasprc.json
+**/credentials*.json
+**/secrets*
+*.log
+*.csv
+*.xlsx
+*.sqlite*
+*.db
+node_modules/
+.DS_Store
