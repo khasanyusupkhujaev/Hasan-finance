@@ -3,11 +3,11 @@
 A private Telegram spending dashboard backed by Google Apps Script and Sheets.
 The source is public. Keep the spreadsheet, script properties and deployment credentials private.
 
-## v8
+## v8.1
 
-- Choose a category for each outgoing P2P transfer in Telegram or Activity. Unassigned transfers appear under P2P transfers. Use All P2P transfers to see them across categories. P2P has no comments or merchant defaults. Existing stored notes are preserved but hidden.
+- Choose a category for each outgoing P2P transfer in Telegram or Activity. Unassigned transfers appear under P2P transfers. Use All P2P transfers to see them across categories. Each transfer starts with a blank comment. Edits and deletions apply only to that transfer, even for repeated recipients.
 
-- Open Activity and select a non-transfer transaction to add or edit its comment. On purchases the checkbox also sets a default for future purchases matching the normalized merchant name. Uncheck it for a single exception. Save a blank comment with it checked to remove the default.
+- Open Activity and select a transaction to add or edit its comment. On purchases the checkbox also sets a default for future purchases matching the normalized merchant name. Uncheck it for a single exception. Save a blank comment with it checked to remove the default.
 - Outgoing transfers count once in spending, category charts and budgets. The transfer subtotal is already included. Incoming credits appear separately, with the source when supplied, card suffix and balance after the credit. Pending payments stay separate.
 - The optional OpenAI integration suggests categories for unfamiliar purchase merchants after the initial alert. Confirm to teach the bot. Comments are excluded from the model input. Use /ai for status and /aioff to pause. /aitest makes a billed request with a fictional merchant.
 
