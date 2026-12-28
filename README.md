@@ -13,7 +13,7 @@ The source is public. Keep the spreadsheet, script properties and deployment cre
 
 ## Update an existing installation
 
-To change bots, start the new bot from the same private Telegram account. Keep the original sheet, CHAT_ID and Apps Script deployment. Change BOT_TOKEN privately in Script Properties and run connectFinance_ in the editor. It verifies the private chat, checks for ledger history, restores the menu and commands, and clears the old update offset on the first connection or bot change. The original chat transcript stays with its bot.
+To change bots, start the new bot from the same private Telegram account. Keep the original sheet, CHAT_ID and Apps Script deployment. Change BOT_TOKEN privately in Script Properties and call the private connectFinance_ helper from the editor. The Run dropdown hides private functions. Temporarily append `function reconnectFinanceOnce(){connectFinance_();}`, save, run reconnectFinanceOnce, check the execution log, then remove that wrapper and save. Never deploy the temporary wrapper. It verifies the private chat, checks for ledger history, restores the menu and commands, and clears the old update offset on the first connection or bot change. The original chat transcript stays with its bot.
 
 Code.gs contains the complete server and embedded Mini App. dashboard.html is the readable matching client. Keep both synchronized. Run node test.js before publishing. Tests use synthetic records and mock services.
 
